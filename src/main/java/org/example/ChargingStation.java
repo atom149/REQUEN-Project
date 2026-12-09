@@ -39,6 +39,9 @@ public class ChargingStation {
     }
 
     public void rename(String newName) {
-        // TODO
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("Station name must not be empty");
+        }
+        this.stationName = newName;
     }
 }

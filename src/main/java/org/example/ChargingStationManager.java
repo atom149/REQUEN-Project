@@ -30,7 +30,19 @@ public class ChargingStationManager {
     }
 
     public void renameStation(String oldName, String newName) {
-        // TODO
+        ChargingStation station = requireStation(oldName);
+        if (newName == null || newName.isBlank()) {
+            throw new IllegalArgumentException("Station name must not be empty");
+        }
+        if (newName.equals(oldName)) {
+            return;
+        }
+        if (stations.containsKey(newName)) {
+            throw new IllegalArgumentException("Station name already used: " + newName);
+        }
+        stations.remove(oldName);
+        station.rename(newName);
+        stations.put(newName, station);
     }
 
     public ChargePoint addChargePoint(String station, ChargingMode mode) {
