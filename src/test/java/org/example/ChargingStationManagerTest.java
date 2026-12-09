@@ -14,7 +14,7 @@ class ChargingStationManagerTest {
         manager = new ChargingStationManager();
     }
 
-    // ---- US-01 ----
+    // ---- US-O1 ----
 
     @Test
     void createStationSavesStationAndListsItInStatusList() {
@@ -42,7 +42,7 @@ class ChargingStationManagerTest {
         assertThrows(IllegalArgumentException.class, () -> manager.createStation(null));
     }
 
-    // ---- US-02 ----
+    // ---- US-O2 ----
 
     @Test
     void addChargePointAssignsItToStationAsAvailable() {
@@ -75,7 +75,7 @@ class ChargingStationManagerTest {
                 () -> manager.addChargePoint("Nowhere", ChargingMode.AC));
     }
 
-    // ---- US-03 ----
+    // ---- US-O3 ----
 
     @Test
     void outOfOrderChargePointIsNotAvailableAndShownInStatusList() {
