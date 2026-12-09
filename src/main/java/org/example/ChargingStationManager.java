@@ -1,26 +1,32 @@
 package org.example;
 
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 public class ChargingStationManager {
 
-    private Map<String, ChargingStation> stations = new HashMap<>();
+    private Map<String, ChargingStation> stations = new LinkedHashMap<>();
 
     public ChargingStation createStation(String name) {
-        // TODO
-        return null;
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Station name must not be empty");
+        }
+        if (stations.containsKey(name)) {
+            throw new IllegalArgumentException("Station name already used: " + name);
+        }
+        ChargingStation station = new ChargingStation(name);
+        stations.put(name, station);
+        return station;
     }
 
     public ChargingStation getStation(String name) {
-        // TODO
-        return null;
+        return stations.get(name);
     }
 
     public List<ChargingStation> getAllStations() {
-        // TODO
-        return null;
+        return new ArrayList<>(stations.values());
     }
 
     public void renameStation(String oldName, String newName) {
@@ -28,21 +34,39 @@ public class ChargingStationManager {
     }
 
     public ChargePoint addChargePoint(String station, ChargingMode mode) {
-        // TODO
-        return null;
+        return requireStation(station).addChargePoint(mode);
     }
 
     public List<ChargePoint> getChargePoints(String station) {
-        // TODO
-        return null;
+        return requireStation(station).getChargePoints();
     }
 
     public void setChargePointStatus(String station, int number, ChargePointStatus status) {
-        // TODO
+        ChargePoint chargePoint = requireStation(station).getChargePoint(number);
+        if (chargePoint == null) {
+            throw new IllegalArgumentException("Unknown Charge Point " + number + " at " + station);
+        }
+        chargePoint.setStatus(status);
     }
 
     public String getStationStatusList() {
-        // TODO
-        return null;
+        StringBuilder list = new StringBuilder();
+        for (ChargingStation station : stations.values()) {
+            list.append(station.getStationName()).append('\n');
+            for (ChargePoint chargePoint : station.getChargePoints()) {
+                list.append("  Charge Point ").append(chargePoint.getNumber())
+                        .append(" (").append(chargePoint.getChargingMode()).append("): ")
+                        .append(chargePoint.getStatus().getLabel()).append('\n');
+            }
+        }
+        return list.toString();
+    }
+
+    private ChargingStation requireStation(String name) {
+        ChargingStation station = stations.get(name);
+        if (station == null) {
+            throw new IllegalArgumentException("Unknown Charging Station: " + name);
+        }
+        return station;
     }
 }

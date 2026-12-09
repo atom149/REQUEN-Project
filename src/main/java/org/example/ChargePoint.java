@@ -25,12 +25,18 @@ public class ChargePoint {
         return status;
     }
 
+    public ChargingStation getStation() {
+        return station;
+    }
+
     public void setStatus(ChargePointStatus status) {
-        // TODO
+        if (status == null) {
+            throw new IllegalArgumentException("Charge Point Status must not be null");
+        }
+        this.status = status;
     }
 
     public boolean isAvailable() {
-        // TODO
-        return false;
+        return status == ChargePointStatus.AVAILABLE;
     }
 }

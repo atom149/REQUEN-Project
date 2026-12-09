@@ -13,12 +13,20 @@ public class ChargingStation {
     }
 
     public ChargePoint addChargePoint(ChargingMode mode) {
-        // TODO
-        return null;
+        if (mode == null) {
+            throw new IllegalArgumentException("Charging Mode must not be null");
+        }
+        ChargePoint chargePoint = new ChargePoint(this, chargePoints.size() + 1, mode);
+        chargePoints.add(chargePoint);
+        return chargePoint;
     }
 
     public ChargePoint getChargePoint(int number) {
-        // TODO
+        for (ChargePoint chargePoint : chargePoints) {
+            if (chargePoint.getNumber() == number) {
+                return chargePoint;
+            }
+        }
         return null;
     }
 
