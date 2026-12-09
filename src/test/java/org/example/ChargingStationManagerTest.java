@@ -113,4 +113,84 @@ class ChargingStationManagerTest {
         assertEquals(ChargePointStatus.OUT_OF_ORDER, ChargePointStatus.fromLabel("Out of Order"));
         assertThrows(IllegalArgumentException.class, () -> ChargePointStatus.fromLabel("Broken"));
     }
+
+    // ---- US-O2: 2 to 5 Charge Points per Charging Station ----
+
+    @Test
+    void stationAcceptsUpToFiveChargePoints() {
+        manager.createStation("Linz-Center");
+        for (int i = 0; i < 5; i++) {
+            manager.addChargePoint("Linz-Center", ChargingMode.AC);
+        }
+
+        assertEquals(5, manager.getChargePoints("Linz-Center").size());
+    }
+
+    @Test
+    void sixthChargePointIsRejected() {
+        manager.createStation("Linz-Center");
+        for (int i = 0; i < 5; i++) {
+            manager.addChargePoint("Linz-Center", ChargingMode.AC);
+        }
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> manager.addChargePoint("Linz-Center", ChargingMode.DC));
+
+        assertTrue(e.getMessage().contains("at most 5"));
+        assertEquals(5, manager.getChargePoints("Linz-Center").size());
+    }
+
+    // ---- US-O13 ----
+
+    @Test
+    void getAllStationsReturnsStationsInCreationOrder() {
+        manager.createStation("Vienna-West");
+        manager.createStation("Graz-North");
+        manager.createStation("Linz-Center");
+
+        assertEquals(3, manager.getAllStations().size());
+        assertEquals("Vienna-West", manager.getAllStations().get(0).getStationName());
+        assertEquals("Linz-Center", manager.getAllStations().get(2).getStationName());
+    }
+
+    @Test
+    void getAllStationsIsEmptyWithoutStations() {
+        assertTrue(manager.getAllStations().isEmpty());
+    }
+
+    // ---- US-O14 ----
+
+    @Test
+    void renameStationKeepsSameObjectUnderNewName() {
+        ChargingStation station = manager.createStation("Vienna-West");
+        manager.addChargePoint("Vienna-West", ChargingMode.AC);
+
+        manager.renameStation("Vienna-West", "Vienna-Westbahnhof");
+
+        assertSame(station, manager.getStation("Vienna-Westbahnhof"));
+        assertNull(manager.getStation("Vienna-West"));
+        assertEquals("Vienna-Westbahnhof", station.getStationName());
+        assertEquals(1, station.getChargePoints().size());
+        assertTrue(manager.getStationStatusList().contains("Vienna-Westbahnhof"));
+    }
+
+    @Test
+    void renameStationRejectsUsedName() {
+        manager.createStation("Vienna-West");
+        manager.createStation("Graz-North");
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> manager.renameStation("Graz-North", "Vienna-West"));
+
+        assertTrue(e.getMessage().contains("already used"));
+        assertEquals("Graz-North", manager.getStation("Graz-North").getStationName());
+    }
+
+    @Test
+    void renameUnknownStationOrToEmptyNameFails() {
+        manager.createStation("Vienna-West");
+
+        assertThrows(IllegalArgumentException.class, () -> manager.renameStation("Nowhere", "Somewhere"));
+        assertThrows(IllegalArgumentException.class, () -> manager.renameStation("Vienna-West", " "));
+    }
 }

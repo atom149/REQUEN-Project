@@ -7,7 +7,9 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -18,11 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public class CustomerStepDefs {
 
-    private static final String MY_NAME = "Max Huber";
-    private static final String MY_EMAIL = "max@example.com";
-
     private CustomerManager manager;
 
+    private List<String> expectedEmails;
+    private String myName;
+    private String myEmail;
     private Customer registered;
     private List<Customer> shownCustomers;
     private Exception error;
@@ -30,6 +32,9 @@ public class CustomerStepDefs {
     @Before
     public void setUp() {
         manager = new CustomerManager();
+        expectedEmails = new ArrayList<>();
+        myName = null;
+        myEmail = null;
         registered = null;
         shownCustomers = null;
         error = null;
@@ -37,11 +42,17 @@ public class CustomerStepDefs {
 
     // ---------- US-O12: Read list of all Customers ----------
 
-    @Given("several Customers are registered")
-    public void severalCustomersAreRegistered() {
-        manager.registerCustomer("Anna Gruber", "anna@example.com");
-        manager.registerCustomer("Max Huber", "max@example.com");
-        manager.registerCustomer("Lisa Bauer", "lisa@example.com");
+    @Given("the following Customers are registered:")
+    public void theFollowingCustomersAreRegistered(List<Map<String, String>> rows) {
+        for (Map<String, String> row : rows) {
+            manager.registerCustomer(row.get("name"), row.get("email"));
+            expectedEmails.add(row.get("email"));
+        }
+    }
+
+    @Given("no Customer is registered yet")
+    public void noCustomerIsRegisteredYet() {
+        assertThat(manager.getAllCustomers()).isEmpty();
     }
 
     @When("I open the list of all Customers")
@@ -53,7 +64,7 @@ public class CustomerStepDefs {
     public void iSeeEveryCustomerWithTheirCurrentBalance() {
         assertThat(shownCustomers)
                 .extracting(Customer::getEmail)
-                .containsExactlyInAnyOrder("anna@example.com", "max@example.com", "lisa@example.com");
+                .containsExactlyElementsOf(expectedEmails);
         assertThat(shownCustomers)
                 .extracting(Customer::getBalance)
                 .allSatisfy(balance -> assertThat(balance).isEqualByComparingTo("0.00"));
@@ -68,6 +79,11 @@ public class CustomerStepDefs {
         }
     }
 
+    @Then("the list of all Customers is empty")
+    public void theListOfAllCustomersIsEmpty() {
+        assertThat(shownCustomers).isEmpty();
+    }
+
     // ---------- US-C1: Complete Registration ----------
 
     @Given("I am not registered yet")
@@ -75,16 +91,19 @@ public class CustomerStepDefs {
         assertThat(manager.getAllCustomers()).isEmpty();
     }
 
-    @When("I complete the Registration with my name and e-mail address")
-    public void iCompleteTheRegistrationWithMyNameAndEmailAddress() {
-        registered = manager.registerCustomer(MY_NAME, MY_EMAIL);
+    @When("I complete the Registration with the name {string} and the e-mail address {string}")
+    public void iCompleteTheRegistrationWithTheNameAndTheEmailAddress(String name, String email) {
+        myName = name;
+        myEmail = email;
+        registered = manager.registerCustomer(name, email);
     }
 
     @Then("I become a Customer")
     public void iBecomeACustomer() {
         assertThat(registered).isNotNull();
-        assertThat(registered.getName()).isEqualTo(MY_NAME);
-        assertThat(manager.getCustomer(MY_EMAIL)).isSameAs(registered);
+        assertThat(registered.getName()).isEqualTo(myName);
+        assertThat(registered.getEmail()).isEqualTo(myEmail);
+        assertThat(manager.getCustomer(myEmail)).isSameAs(registered);
     }
 
     @And("my Customer Account has a Balance of €{bigdecimal}")
@@ -110,5 +129,6 @@ public class CustomerStepDefs {
     public void theSystemRejectsTheRegistration() {
         assertThat(error).isInstanceOf(IllegalArgumentException.class);
         assertThat(manager.getAllCustomers()).hasSize(1);
+        assertThat(manager.getCustomer("anna@example.com").getName()).isEqualTo("Anna Gruber");
     }
 }

@@ -5,7 +5,9 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,6 +25,10 @@ public class ChargingStationStepDefs {
     private ChargePoint currentChargePoint;
     private List<ChargingStation> shownStations;
     private List<ChargePoint> shownChargePoints;
+    private Map<String, Integer> expectedChargePoints;
+    private int expectedAc;
+    private int expectedDc;
+    private int checkedChargePointNumber;
     private Exception thrown;
 
     // ---- US-O1 ----
@@ -203,13 +209,14 @@ public class ChargingStationStepDefs {
 
     @Given("the Charging Station {string} has {int} AC and {int} DC Charge Point")
     public void theChargingStationHasAcAndDcChargePoints(String stationName, int ac, int dc) {
-        manager.createStation(stationName);
-        for (int i = 0; i < ac; i++) {
-            manager.addChargePoint(stationName, ChargingMode.AC);
-        }
-        for (int i = 0; i < dc; i++) {
-            manager.addChargePoint(stationName, ChargingMode.DC);
-        }
+        createStationWithChargePoints(stationName, ac, dc);
+        expectedAc = ac;
+        expectedDc = dc;
+    }
+
+    @And("Charge Point {int} of {string} has the Charge Point Status {string}")
+    public void chargePointOfHasTheChargePointStatus(int number, String stationName, String status) {
+        manager.setChargePointStatus(stationName, number, ChargePointStatus.fromLabel(status));
     }
 
     @When("I open the Charging Station {string}")
@@ -220,9 +227,8 @@ public class ChargingStationStepDefs {
     @Then("I see all {int} Charge Points with their Charging Mode")
     public void iSeeAllChargePointsWithTheirChargingMode(int count) {
         assertThat(shownChargePoints).hasSize(count);
-        assertThat(shownChargePoints)
-                .extracting(ChargePoint::getChargingMode)
-                .containsExactlyInAnyOrder(ChargingMode.AC, ChargingMode.AC, ChargingMode.DC);
+        assertThat(shownChargePoints).filteredOn(cp -> cp.getChargingMode() == ChargingMode.AC).hasSize(expectedAc);
+        assertThat(shownChargePoints).filteredOn(cp -> cp.getChargingMode() == ChargingMode.DC).hasSize(expectedDc);
     }
 
     @And("the current Charge Point Status of each Charge Point")
@@ -230,5 +236,113 @@ public class ChargingStationStepDefs {
         assertThat(shownChargePoints)
                 .extracting(ChargePoint::getStatus)
                 .containsOnly(ChargePointStatus.AVAILABLE);
+    }
+
+    @Then("Charge Point {int} shows the Charge Point Status {string}")
+    public void chargePointShowsTheChargePointStatus(int number, String status) {
+        checkedChargePointNumber = number;
+        assertThat(shownChargePoints)
+                .filteredOn(cp -> cp.getNumber() == number)
+                .singleElement()
+                .extracting(ChargePoint::getStatus)
+                .isEqualTo(ChargePointStatus.fromLabel(status));
+    }
+
+    @And("all other Charge Points show the Charge Point Status {string}")
+    public void allOtherChargePointsShowTheChargePointStatus(String status) {
+        assertThat(shownChargePoints)
+                .filteredOn(cp -> cp.getNumber() != checkedChargePointNumber)
+                .hasSize(shownChargePoints.size() - 1)
+                .extracting(ChargePoint::getStatus)
+                .containsOnly(ChargePointStatus.fromLabel(status));
+    }
+
+    // ---- US-O13: 10 Charging Stations ----
+
+    @Given("the following Charging Stations exist:")
+    public void theFollowingChargingStationsExist(List<Map<String, String>> rows) {
+        expectedChargePoints = new LinkedHashMap<>();
+        for (Map<String, String> row : rows) {
+            int ac = Integer.parseInt(row.get("AC"));
+            int dc = Integer.parseInt(row.get("DC"));
+            createStationWithChargePoints(row.get("station"), ac, dc);
+            expectedChargePoints.put(row.get("station"), ac + dc);
+        }
+    }
+
+    @Then("I see {int} Charging Stations with their station name")
+    public void iSeeChargingStationsWithTheirStationName(int count) {
+        assertThat(shownStations).hasSize(count);
+        assertThat(shownStations)
+                .extracting(ChargingStation::getStationName)
+                .containsExactlyElementsOf(expectedChargePoints.keySet());
+    }
+
+    @And("each Charging Station shows its number of Charge Points between {int} and {int}")
+    public void eachChargingStationShowsItsNumberOfChargePointsBetween(int min, int max) {
+        for (ChargingStation station : shownStations) {
+            int count = station.getChargePoints().size();
+            assertThat(count).isEqualTo(expectedChargePoints.get(station.getStationName()));
+            assertThat(count).isBetween(min, max);
+        }
+    }
+
+    // ---- US-O2: 2 to 5 Charge Points per Charging Station ----
+
+    @When("I add {int} Charge Points with the Charging Mode {string}")
+    public void iAddChargePointsWithTheChargingMode(int count, String mode) {
+        for (int i = 0; i < count; i++) {
+            manager.addChargePoint(currentStationName, ChargingMode.valueOf(mode));
+        }
+    }
+
+    @Then("the Charging Station {string} has {int} Charge Points numbered from 1 to {int}")
+    public void theChargingStationHasChargePointsNumberedFromTo(String stationName, int count, int last) {
+        List<ChargePoint> chargePoints = manager.getChargePoints(stationName);
+        assertThat(chargePoints).hasSize(count);
+        for (int number = 1; number <= last; number++) {
+            assertThat(manager.getStation(stationName).getChargePoint(number)).isNotNull();
+        }
+    }
+
+    @Given("the Charging Station {string} already has {int} Charge Points")
+    public void theChargingStationAlreadyHasChargePoints(String stationName, int count) {
+        currentStationName = stationName;
+        createStationWithChargePoints(stationName, count, 0);
+    }
+
+    @When("I try to add another Charge Point with the Charging Mode {string}")
+    public void iTryToAddAnotherChargePointWithTheChargingMode(String mode) {
+        try {
+            manager.addChargePoint(currentStationName, ChargingMode.valueOf(mode));
+        } catch (IllegalStateException e) {
+            thrown = e;
+        }
+    }
+
+    @Then("the System rejects it and shows that a Charging Station can have at most {int} Charge Points")
+    public void theSystemRejectsItAndShowsThatAChargingStationCanHaveAtMostChargePoints(int max) {
+        assertThat(thrown).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("at most " + max);
+        assertThat(manager.getChargePoints(currentStationName)).hasSize(max);
+    }
+
+    // ---- US-O3: change the Charge Point Status ----
+
+    @And("a Charging Session can be started at this Charge Point: {string}")
+    public void aChargingSessionCanBeStartedAtThisChargePoint(String canStart) {
+        assertThat(currentChargePoint.isAvailable()).isEqualTo("yes".equals(canStart));
+    }
+
+    // ---- Helper ----
+
+    private void createStationWithChargePoints(String stationName, int ac, int dc) {
+        manager.createStation(stationName);
+        for (int i = 0; i < ac; i++) {
+            manager.addChargePoint(stationName, ChargingMode.AC);
+        }
+        for (int i = 0; i < dc; i++) {
+            manager.addChargePoint(stationName, ChargingMode.DC);
+        }
     }
 }

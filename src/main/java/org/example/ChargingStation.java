@@ -5,6 +5,8 @@ import java.util.List;
 
 public class ChargingStation {
 
+    public static final int MAX_CHARGE_POINTS = 5;
+
     private String stationName;
     private List<ChargePoint> chargePoints = new ArrayList<>();
 
@@ -15,6 +17,10 @@ public class ChargingStation {
     public ChargePoint addChargePoint(ChargingMode mode) {
         if (mode == null) {
             throw new IllegalArgumentException("Charging Mode must not be null");
+        }
+        if (chargePoints.size() >= MAX_CHARGE_POINTS) {
+            throw new IllegalStateException("A Charging Station can have at most "
+                    + MAX_CHARGE_POINTS + " Charge Points");
         }
         ChargePoint chargePoint = new ChargePoint(this, chargePoints.size() + 1, mode);
         chargePoints.add(chargePoint);
